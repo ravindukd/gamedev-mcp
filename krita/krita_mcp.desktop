@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=Krita/PythonPlugin
+X-KDE-Library=krita_mcp
+X-Python-2-Compatible=false
+Name=Krita MCP
+Comment=Embedded MCP server (http://127.0.0.1:9101/mcp) so AI agents can drive Krita.

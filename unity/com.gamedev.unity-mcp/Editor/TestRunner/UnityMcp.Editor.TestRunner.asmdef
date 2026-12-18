@@ -1,0 +1,16 @@
+{
+  "name": "UnityMcp.Editor.TestRunner",
+  "rootNamespace": "UnityMcp",
+  "references": ["UnityMcp.Editor", "UnityEditor.TestRunner", "UnityEngine.TestRunner"],
+  "includePlatforms": ["Editor"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_MCP_TESTS"],
+  "versionDefines": [
+    { "name": "com.unity.test-framework", "expression": "1.1.0", "define": "UNITY_MCP_TESTS" }
+  ],
+  "noEngineReferences": false
+}

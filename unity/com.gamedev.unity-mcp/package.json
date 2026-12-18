@@ -1,0 +1,9 @@
+{
+  "name": "com.gamedev.unity-mcp",
+  "displayName": "Unity MCP Bridge",
+  "version": "1.0.0",
+  "unity": "6000.0",
+  "description": "Embedded Model Context Protocol server for the Unity Editor (Streamable HTTP on 127.0.0.1:9104). Lets AI agents run C#, inspect scenes, import assets, make prefabs and render previews. Editor only, no dependencies.",
+  "keywords": ["mcp", "ai", "agents", "editor"],
+  "author": { "name": "ravindukd" }
+}

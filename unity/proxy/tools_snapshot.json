@@ -1,0 +1,537 @@
+[
+ {
+  "name": "get_app_info",
+  "description": "Unity version, project path, platform, play/pause/compile state, render pipeline, active scene, batch mode and bridge port, plus main_thread (responsive, busy reason, running tool). Answers even while Unity is busy, from a snapshot at most 0.5 s old. Call first to see what you are driving.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {}
+  }
+ },
+ {
+  "name": "execute_csharp",
+  "description": "Run C# in the editor (Roslyn scripting, main thread). Imports System, System.IO, System.Linq, System.Collections.Generic, UnityEngine, UnityEngine.SceneManagement, UnityEditor, UnityEditor.SceneManagement; project and package assemblies are referenced. REPL style: variables, methods and classes persist between calls until reset or a domain reload. A trailing expression without ';' is returned as the result. Debug.Log and Console output are captured. Compile errors and exceptions come back as isError. Code cannot be interrupted, so avoid long loops; use Undo.RegisterCreatedObjectUndo for undoable edits and EditorSceneManager.MarkSceneDirty after changes.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string",
+     "description": "C# statements; end with an expression (no ';') to return it."
+    },
+    "imports": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Extra namespaces to import, e.g. [\"UnityEngine.Rendering\"]."
+    },
+    "reset": {
+     "type": "boolean",
+     "description": "Discard persisted variables before running (default false)."
+    },
+    "max_chars": {
+     "type": "integer",
+     "description": "Truncate output to this many characters (default 20000)."
+    }
+   },
+   "required": [
+    "code"
+   ]
+  }
+ },
+ {
+  "name": "get_job",
+  "description": "Result of a long call that was handed off as a job (any call still running after 45 s replies with a job id instead of timing out). Answers while Unity is busy. wait_s waits up to 50 s for the job to finish. Without id, lists recent jobs.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "integer",
+     "description": "Job id from the hand-off message."
+    },
+    "wait_s": {
+     "type": "integer",
+     "description": "Wait up to this many seconds (max 50) for it to finish (default 0)."
+    }
+   }
+  }
+ },
+ {
+  "name": "quit_editor",
+  "description": "Exit Unity. Meant for the headless batch server (UnityMcp.Batch.Serve); an interactive editor needs force and loses unsaved changes.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "exit_code": {
+     "type": "integer",
+     "description": "Process exit code (default 0)."
+    },
+    "force": {
+     "type": "boolean",
+     "description": "Allow closing an interactive editor."
+    }
+   }
+  }
+ },
+ {
+  "name": "get_scene_info",
+  "description": "Loaded scenes (or the open prefab stage) as a hierarchy: path, active flag, components, triangle counts, prefab source, children. Totals at the end. Use the returned paths as targets for other tools.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "root": {
+     "type": "string",
+     "description": "Hierarchy path to start from (default: all scene roots)."
+    },
+    "depth": {
+     "type": "integer",
+     "description": "Levels of children to list (default 4)."
+    },
+    "components": {
+     "type": "boolean",
+     "description": "List component type names (default true)."
+    },
+    "max_objects": {
+     "type": "integer",
+     "description": "Stop listing after this many objects (default 400)."
+    }
+   }
+  }
+ },
+ {
+  "name": "get_object_info",
+  "description": "Details of one GameObject (hierarchy path) or asset (Assets/... path): transform, world bounds, every component's serialized properties (as the Inspector shows them), prefab link; for assets the type, sub-assets, importer settings and mesh/texture/material details.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "target": {
+     "type": "string",
+     "description": "Hierarchy path like 'Env/House' or asset path like 'Assets/Models/house.glb'."
+    },
+    "component": {
+     "type": "string",
+     "description": "Only this component type (e.g. 'MeshRenderer')."
+    },
+    "depth": {
+     "type": "integer",
+     "description": "Nesting depth for struct/array properties (default 2)."
+    }
+   },
+   "required": [
+    "target"
+   ]
+  }
+ },
+ {
+  "name": "get_console_logs",
+  "description": "Recent Unity Console entries (newest last), including compile errors and logs from before a domain reload.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "count": {
+     "type": "integer",
+     "description": "How many entries (default 50)."
+    },
+    "types": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "error",
+       "warning",
+       "log"
+      ]
+     },
+     "description": "Filter (default all)."
+    },
+    "stack": {
+     "type": "boolean",
+     "description": "Include stack traces (default false)."
+    },
+    "clear": {
+     "type": "boolean",
+     "description": "Clear the Console after reading (default false)."
+    }
+   }
+  }
+ },
+ {
+  "name": "refresh_assets",
+  "description": "Refresh the AssetDatabase (pick up files written to disk) and wait for imports and script compilation. Returns compile errors if any. If scripts compiled cleanly Unity reloads its domain: the call returns early and the server is back after a few seconds (state from execute_csharp is lost).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "force_compile": {
+     "type": "boolean",
+     "description": "Also request a script recompile even if nothing changed (default false)."
+    }
+   }
+  }
+ },
+ {
+  "name": "set_properties",
+  "description": "Set serialized properties on a GameObject's component (or on an asset such as a material, importer or ScriptableObject) the way the Inspector does, with Undo. Keys are property paths ('m_LocalPosition', 'm_Materials.Array.data[0]', 'localPosition' also works). Values: numbers, booleans, strings, enum names, [x,y,z] vectors, [r,g,b,a] colours, [x,y,z] euler angles for rotations, and asset or hierarchy paths for object references ('Assets/m.fbx:SubMesh' picks a sub-asset).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "target": {
+     "type": "string",
+     "description": "Hierarchy path or asset path."
+    },
+    "component": {
+     "type": "string",
+     "description": "Component type name, e.g. 'Transform', 'MeshRenderer', 'Light'. Omit for the GameObject itself or an asset."
+    },
+    "properties": {
+     "type": "object",
+     "description": "{property path: value}."
+    },
+    "add_if_missing": {
+     "type": "boolean",
+     "description": "Add the component first if the GameObject lacks it (default false)."
+    }
+   },
+   "required": [
+    "target",
+    "properties"
+   ]
+  }
+ },
+ {
+  "name": "import_asset",
+  "description": "Copy a file from disk into the project and import it: models (.fbx, .obj, .glb/.gltf with glTFast), textures, audio, etc. .gltf files bring their .bin and image files. Optional importer settings are applied before the final import (e.g. {\"m_GlobalScale\": 1, \"m_AddColliders\": true} for models). Returns the asset's type, sub-assets and mesh statistics.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "source": {
+     "type": "string",
+     "description": "Absolute path of the file to import."
+    },
+    "destination": {
+     "type": "string",
+     "description": "Assets/ folder (keeps the file name) or full Assets/ file path."
+    },
+    "overwrite": {
+     "type": "boolean",
+     "description": "Replace an existing asset (default false)."
+    },
+    "settings": {
+     "type": "object",
+     "description": "Importer serialized properties to set, as in set_properties."
+    }
+   },
+   "required": [
+    "source",
+    "destination"
+   ]
+  }
+ },
+ {
+  "name": "create_prefab",
+  "description": "Save a prefab asset from a scene GameObject (connecting the scene object to it by default) or from an imported model asset (which makes a prefab variant of the model). Creates folders as needed.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "source": {
+     "type": "string",
+     "description": "Hierarchy path of a scene object, or a model/prefab asset path."
+    },
+    "path": {
+     "type": "string",
+     "description": "Destination, e.g. 'Assets/Prefabs/House.prefab'."
+    },
+    "connect": {
+     "type": "boolean",
+     "description": "For scene sources: replace the object with an instance of the new prefab (default true)."
+    },
+    "add_mesh_colliders": {
+     "type": "boolean",
+     "description": "Add a MeshCollider to every MeshFilter that has no collider (default false)."
+    },
+    "overwrite": {
+     "type": "boolean",
+     "description": "Replace an existing prefab (default false)."
+    }
+   },
+   "required": [
+    "source",
+    "path"
+   ]
+  }
+ },
+ {
+  "name": "instantiate",
+  "description": "Place a prefab or model asset in the open scene (as a linked prefab instance), with Undo.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "asset": {
+     "type": "string",
+     "description": "Prefab or model asset path."
+    },
+    "parent": {
+     "type": "string",
+     "description": "Hierarchy path of the parent (default scene root)."
+    },
+    "name": {
+     "type": "string"
+    },
+    "position": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "Local [x,y,z]."
+    },
+    "rotation": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "Local euler [x,y,z] degrees."
+    },
+    "scale": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "Local [x,y,z]."
+    }
+   },
+   "required": [
+    "asset"
+   ]
+  }
+ },
+ {
+  "name": "open_scene",
+  "description": "Open a scene (single or additive), or create a new one. Refuses to discard unsaved changes unless save_current or discard is set.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "Scene asset path, e.g. 'Assets/Scenes/Test.unity'."
+    },
+    "create": {
+     "type": "boolean",
+     "description": "Create a new scene at path (camera + light unless empty is true)."
+    },
+    "empty": {
+     "type": "boolean",
+     "description": "With create: no default camera or light."
+    },
+    "additive": {
+     "type": "boolean",
+     "description": "Open alongside the loaded scenes (default false)."
+    },
+    "save_current": {
+     "type": "boolean",
+     "description": "Save modified open scenes first."
+    },
+    "discard": {
+     "type": "boolean",
+     "description": "Throw away unsaved changes in open scenes."
+    }
+   },
+   "required": [
+    "path"
+   ]
+  }
+ },
+ {
+  "name": "save_scene",
+  "description": "Save the active scene (or all open scenes). An untitled scene needs a path.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "Save the active scene to this Assets/... .unity path (save as)."
+    },
+    "all": {
+     "type": "boolean",
+     "description": "Save every open scene (default false)."
+    }
+   }
+  }
+ },
+ {
+  "name": "run_menu_item",
+  "description": "Run an editor menu command by path, e.g. 'GameObject/3D Object/Cube' or 'Edit/Play'.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  }
+ },
+ {
+  "name": "add_package",
+  "description": "Install a Unity package with the Package Manager (e.g. 'com.unity.cloud.gltfast' for .glb import, 'com.unity.render-pipelines.universal@17.0.3', a git URL or 'file:' path) and wait for it to resolve.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "package": {
+     "type": "string",
+     "description": "Package id, id@version, git URL or file: path."
+    }
+   },
+   "required": [
+    "package"
+   ]
+  }
+ },
+ {
+  "name": "render_preview",
+  "description": "Render PNG previews. By default auto-frames a target (or the whole scene) from named views: iso, iso_back (perspective) and front, back, left, right, top, bottom (orthographic; 'front' looks at the +Z face, which is forward in Unity). Or render through a scene camera, or from the Scene view's current angle. Works with Built-in, URP and HDRP. Scene lights are used; a temporary light is added if the scene has none.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "target": {
+     "type": "string",
+     "description": "Hierarchy path or prefab/model asset path to frame (default: everything in the scene)."
+    },
+    "views": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "iso",
+       "iso_back",
+       "front",
+       "back",
+       "left",
+       "right",
+       "top",
+       "bottom"
+      ]
+     },
+     "description": "Default ['iso']."
+    },
+    "isolate": {
+     "type": "boolean",
+     "description": "Render only the target, hiding everything else (default false; always true for assets)."
+    },
+    "camera": {
+     "type": "string",
+     "description": "Render through this scene Camera (hierarchy path) instead of auto-framing."
+    },
+    "scene_view": {
+     "type": "boolean",
+     "description": "Render from the Scene view's current camera angle."
+    },
+    "skybox": {
+     "type": "boolean",
+     "description": "Use the scene's skybox instead of a flat grey background (default false)."
+    },
+    "max_size": {
+     "type": "integer",
+     "description": "Image width/height in pixels (default 768, max 2048)."
+    }
+   }
+  }
+ },
+ {
+  "name": "play_mode",
+  "description": "Enter, exit, pause or resume Play mode, or report its state. Entering usually reloads scripts: the call returns when play starts (or right before a domain reload), then poll get_app_info.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "action": {
+     "type": "string",
+     "enum": [
+      "enter",
+      "exit",
+      "pause",
+      "resume",
+      "step",
+      "status"
+     ]
+    }
+   },
+   "required": [
+    "action"
+   ]
+  }
+ },
+ {
+  "name": "capture_game",
+  "description": "Screenshot of the Game view while playing (including UI). Outside Play mode renders the main camera.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "max_size": {
+     "type": "integer",
+     "description": "Longest side in pixels (default 1024)."
+    }
+   }
+  }
+ },
+ {
+  "name": "run_tests",
+  "description": "Run Unity Test Framework tests (EditMode or PlayMode) and wait for the result: pass/fail/skip counts, duration and each failing test with its message and stack. filter is a regex on full test names (e.g. 'MyGame.Tests.Drive'). PlayMode reloads scripts: the call then returns early and get_test_results gives the result when the run ends.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "mode": {
+     "type": "string",
+     "enum": [
+      "EditMode",
+      "PlayMode"
+     ],
+     "description": "Default EditMode."
+    },
+    "filter": {
+     "type": "string",
+     "description": "Regex on full test names (namespace.class.method)."
+    },
+    "tests": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Exact full test names."
+    },
+    "categories": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "assemblies": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Test assembly names, e.g. ['MyGame.Tests.EditMode']."
+    },
+    "save_scenes": {
+     "type": "boolean",
+     "description": "Save modified open scenes first (default false: refuse, since the Test Runner would prompt)."
+    },
+    "timeout_s": {
+     "type": "integer",
+     "description": "Stop waiting after this many seconds (default 540); the run continues."
+    }
+   }
+  }
+ },
+ {
+  "name": "get_test_results",
+  "description": "Result of the last run_tests run (also one that went through a PlayMode domain reload): status running (queued), started or finished, counts, duration and failing tests.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "all": {
+     "type": "boolean",
+     "description": "List every test, not only failures (default false)."
+    }
+   }
+  }
+ }
+]
